@@ -16,6 +16,9 @@ Tmux-filetree displays a file tree in the current tmux pane. The file
 tree will always track your active tmux pane and its working 
 directory.
 
+Tmux-filetree requires *tmux*, *tree*, and *lua* (or *luajit*) to be
+available in *PATH*.
+
 == Options
 
 *-d* _NUMBER_:: Controls the delay between polling attempts, in 

@@ -1,5 +1,5 @@
 local delay = tonumber(os.getenv("TMUX_FILETREE_DELAY")) or 1.0
-local command = os.getenv("TMUX_FILETREE_COMMAND") or 'tree -C -L 1 "$(readlink -e %s)"'
+local command = os.getenv("TMUX_FILETREE_COMMAND") or 'tree -C -L 1 %s'
 
 local function err(...)
 	io.stderr:write(table.concat {...}, "\n")
@@ -20,40 +20,47 @@ do
 			i = i + 1
 			delay = tonumber(arg[i] and arg[i]:match '^([0-9.]+)$') or err("Expected '-d NUMBER', got: '-d ", arg[i] or '', "'")
 		elseif arg[i] == '-h' then
-			print "Usage: tmux-filetree [-d NUMBER]"
+			print "Usage: tmux-filetree [-d NUMBER] [-c COMMAND]"
 			print "  -d NUMBER         Delay between updates in seconds"
 			print "  -c COMMAND        Command to execute to view files, %s is the target directory"
 			print "  -h                Show this help message"
 			print "See manual page tmux-filetree(1) for more information"
 			os.exit(0)
+		else
+			err("Unknown option: ", arg[i])
 		end
 		i = i + 1
 	end
 end
 
--- returns the PID of current process in active
--- tmux pane (or 0 if no pane is active)
-local function activepid()
-	local p = io.popen("tmux list-panes -F '#{pane_active} #{pane_pid}'")
+local function shellquote(s)
+	return "'" .. tostring(s):gsub("'", [['"'"']]) .. "'"
+end
+
+-- returns the working directory of active tmux pane (or nil)
+local function activedir()
+	local p = io.popen("tmux list-panes -F '#{pane_active} #{pane_current_path}' 2>/dev/null")
+	if not p then
+		return nil
+	end
 	for line in p:lines() do
-		if line:match '^1' then
+		local dir = line:match "^1%s+(.+)$"
+		if dir then
 			p:close()
-			return tonumber(line:match '^1 ([0-9]+)$') or 0
+			return dir
 		end
 	end
 	p:close()
-	return 0
-end
-
--- returns [a symlink to] the working directory of the process with given pid
-local function workingdir(pid)
-	return '/proc/'..pid..'/cwd'
+	return nil
 end
 
 -- returns the desired output for files in given directory
 local function listfiles(dir)
-	local cmdline = command:gsub("%%s", dir and ("'"..dir.."'") or '.')
+	local cmdline = command:gsub("%%s", shellquote(dir or "."))
 	local p = io.popen(cmdline)
+	if not p then
+		return "Error: failed to execute command: " .. cmdline
+	end
 	local lines = {}
 	for line in p:lines() do
 		lines[#lines + 1] = line
@@ -68,23 +75,21 @@ end
 local TPUT_CLEAR = io.popen'tput reset; tput cup 0 0':read 'a'
 
 
-local oldhash = ""
-local function fileschanged(dir)
-	-- this isn't used for output; it is a faster way of checking if any files have changed
-	local procfilehash = io.popen('echo ' .. dir .. '/**')
-	local filehash = procfilehash:read 'a'
-	procfilehash:close()
-	local changed = filehash ~= oldhash
-	oldhash = filehash
-	return changed
-end
+local oldoutput = ""
 
 while true do
-	local dir = workingdir(activepid())
-	-- only clear terminal when text has changed
-	if fileschanged(dir) then
-		io.write(TPUT_CLEAR)
-		print(listfiles(dir))
-		os.execute('sleep ' .. delay)
+	local dir = activedir()
+	local output
+	if dir then
+		output = listfiles(dir)
+	else
+		output = "Error: could not read active tmux pane path."
 	end
+
+	if output ~= oldoutput then
+		oldoutput = output
+		io.write(TPUT_CLEAR)
+		print(output)
+	end
+	os.execute('sleep ' .. delay)
 end

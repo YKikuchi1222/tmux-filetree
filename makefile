@@ -7,7 +7,7 @@
 PREFIX ?= /usr/local
 
 # possible names of Lua executable
-LUA_NAMES += lua lua5.3 lua5.2 lua5.1 luajit
+LUA_NAMES += lua lua5.4 lua5.3 lua5.2 lua5.1 luajit
 LUA ?= $(shell for x in $(LUA_NAMES); do \
 	if command -v $$x >/dev/null 2>&1; then \
 		command -v $$x; break; \
@@ -18,12 +18,14 @@ ASCIIDOCTOR ?= $(strip $(shell command -v asciidoctor 2>/dev/null))
 
 install: tmux-filetree.lua man/tmux-filetree.1
 	@echo "============ Installing in $(PREFIX), set \$$PREFIX to change the location" ============
+	@test -n "$(LUA)" || (echo "Error: Lua interpreter not found in PATH"; exit 1)
+	@mkdir -p "$(PREFIX)/bin" "$(PREFIX)/share/man/man1"
 	(echo "#!$(LUA)"; cat $<) > $(PREFIX)/bin/tmux-filetree
 	chmod +x $(PREFIX)/bin/tmux-filetree
 	@cp -v man/tmux-filetree.1 "$(PREFIX)/share/man/man1/"
 
 uninstall:
-	@rm -v $(PREFIX)/tmux-filetree
+	@rm -vf "$(PREFIX)/bin/tmux-filetree" "$(PREFIX)/share/man/man1/tmux-filetree.1"
 
 ifneq ($(ASCIIDOCTOR),)
 man/%.1: man/%.adoc

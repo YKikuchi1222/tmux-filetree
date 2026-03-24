@@ -20,3 +20,13 @@ directory.
 Running tmux-filetree requires any version of Lua or LuaJit on
 the path. The installer will detect the most preferable Lua
 version and use it to launch tmux-filetree.
+
+## Requirements
+
+- `tmux`
+- `tree`
+- `lua` or `luajit` (for example `lua5.4`, `lua5.3`, `lua5.2`, `lua5.1`)
+
+tmux-filetree tracks the active pane path via tmux format variables,
+so it works on Linux and macOS as long as the required commands are
+available.
